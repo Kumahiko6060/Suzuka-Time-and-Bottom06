@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>M5-Precision Link</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; padding: 20px; background: #1a1a1a; color: white; }
+        button { padding: 20px; font-size: 1.2rem; background: #ed2f2f; color: white; border: none; border-radius: 10px; cursor: pointer; }
+        #status { margin-top: 20px; color: #00ff00; font-family: monospace; }
+    </style>
+</head>
+<body>
+    <h2>M5 Precision Link</h2>
+    <button onclick="connectM5()">M5に接続して開始</button>
+    <div id="status">待機中...</div>
+
+    <script>
+        const GAS_URL = "https://script.google.com/macros/s/AKfycbyNIzYchHg_J0obGf2vFYR3f-81mp6s31vteG7-KYt0WbEORWmrnZZLaKxVp-lvzZeL/exec";
+        const SERVICE_UUID = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
+        const CHAR_UUID = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+
+        async function connectM5() {
+            const status = document.getElementById('status');
+            try {
+                status.innerText = "M5を探しています...";
+                const device = await navigator.bluetooth.requestDevice({
+                    filters: [{ name: "M5_PRO" }],
+                    optionalServices: [SERVICE_UUID]
+                });
+
+                const server = await device.gatt.connect();
+                const service = await server.getPrimaryService(SERVICE_UUID);
+                const char = await service.getCharacteristic(CHAR_UUID);
+
+                await char.startNotifications();
+                char.addEventListener('characteristicvaluechanged', (event) => {
+                    let value = new TextDecoder().decode(event.target.value);
+                    status.innerText = "送信中: " + value;
+
+                    // GASへ送信
+                    fetch(GAS_URL, {
+                        method: "POST",
+                        mode: "no-cors",
+                        body: value,
+                        headers: { "Content-Type": "text/plain" }
+                    });
+                });
+                status.innerText = "接続完了！10Hzで中継しています...";
+            } catch (error) {
+                status.innerText = "エラー: " + error;
+            }
+        }
+    </script>
+</body>
+</html>
